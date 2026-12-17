@@ -8,5 +8,7 @@
   "workers_dev": true,
   // No id: wrangler creates the namespace on the first deploy and reuses it after.
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  // data/authorities.csv is bundled as text: the site's own copy sits behind a challenge.
+  "rules": [{ "type": "Text", "globs": ["**/*.csv"], "fallthrough": true }],
   "observability": { "enabled": true }
 }

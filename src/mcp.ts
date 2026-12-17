@@ -102,6 +102,27 @@ const TOOLS = [
     annotations: READ,
   },
   {
+    name: "authorities",
+    title: "Find authorities",
+    description:
+      "Find authorities on Right To Know by name and tag, from a copy of the site's full list. " +
+      "Matches every word of `query` against name, short name and slug, so 'home affairs' or " +
+      "'ANU' both work; `tags` keeps only authorities carrying all of them, e.g. ['federal'], " +
+      "['university'], ['council', 'vic'], ['foi_no']. Returns each one's slug (for `authority`, " +
+      "and requested_from: in `search`), names, tags, home page and disclosure log. With neither " +
+      "query nor tags, returns the tags in use and how many authorities carry each.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Words to match in the name, e.g. 'health'." },
+        tags: { type: "array", items: { type: "string" }, description: "Tags every result must carry (without any ':value' part)." },
+        limit: { type: "integer", description: "Most results to return. Default 50." },
+        notes: { type: "boolean", description: "Include each authority's notes. Default false." },
+      },
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
     name: "user",
     title: "Get a requester",
     description:
