@@ -38,6 +38,17 @@ Wrangler creates the KV namespace on the first deploy.
 
 Then add `https://<worker>/mcp` as a custom connector in your MCP client.
 
+## Checks
+
+`npm run check` runs every check, as each pull request and each deploy do:
+
+- `npm run typecheck`: TypeScript.
+- `npm run lint`: oxlint, where a warning fails.
+- `npm run format:check`: oxfmt (`npm run format` fixes it).
+- `npm test`: Vitest inside the Workers runtime, with local KV and D1.
+
+The tests load the authorities list into a local D1, and answer Right To Know calls with a stub of `fetch`, so they never reach the live site.
+
 ## Licence
 
 MIT, see `LICENSE`.  
