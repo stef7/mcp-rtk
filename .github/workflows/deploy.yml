@@ -38,17 +38,13 @@ jobs:
       - run: npx wrangler deploy
       # The authorities list reloads into D1 only when data/authorities.csv has changed since the last load.
       # This is the same hash scripts/authorities-sql.ts stores in the meta table.
-      - id: csv
-        run: sha256sum data/authorities.csv | sed 's/ .*//; s/^/sha=/' | tee -a "$GITHUB_OUTPUT"
+      - run: sha256sum data/authorities.csv | cut -d ' ' -f 1 | tee sha_csv.txt
       # Fails on the first load, before the meta table exists, which then counts as changed.
-      - id: d1
-        continue-on-error: true
+      - continue-on-error: true
         run: >-
           npx wrangler d1 execute mcp-rtk-authorities --remote --json
           --command "SELECT value FROM meta WHERE key = 'csv_sha256'"
-          | jq -r '"sha=\(.[0].results[0].value // "")"'
-          | tee -a "$GITHUB_OUTPUT"
-      - if: steps.csv.outputs.sha != steps.d1.outputs.sha
-        run: node scripts/authorities-sql.ts > authorities.sql
-      - if: steps.csv.outputs.sha != steps.d1.outputs.sha
-        run: npx wrangler d1 execute mcp-rtk-authorities --remote --yes --file authorities.sql
+          | jq -r '.[0].results[0].value'
+          | tee sha_d1.txt
+      - run: node scripts/authorities-sql.ts > authorities.sql
+      - run: diff sha_csv.txt sha_d1.txt || npx wrangler d1 execute mcp-rtk-authorities --remote --yes --file authorities.sql
