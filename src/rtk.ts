@@ -12,15 +12,23 @@ export async function getJson<T = any>(path: string, ctx: ExecutionContext): Pro
   const cached = await cache.match(url);
   if (cached) return cached.json() as Promise<T>;
 
-  const response = await fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: "application/json" } });
+  const response = await fetch(url, {
+    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+  });
   if (response.status === 404) throw new Error(`Not found on Right To Know: ${url}`);
   if (!response.ok) throw new Error(`Right To Know answered ${response.status} for ${url}`);
 
   const body = await response.text();
   ctx.waitUntil(
-    cache.put(url, new Response(body, {
-      headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${CACHE_SECONDS}` },
-    })),
+    cache.put(
+      url,
+      new Response(body, {
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": `public, max-age=${CACHE_SECONDS}`,
+        },
+      }),
+    ),
   );
   return JSON.parse(body) as T;
 }

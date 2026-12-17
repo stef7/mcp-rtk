@@ -31,12 +31,16 @@ type Row = {
 export const ftsQuery = (query: string) => {
   const words = query.match(/[\p{L}\p{N}]+/gu) ?? [];
   if (!words.length) return null;
-  return words.map((w, i) => `"${w}"${i === words.length - 1 && w.length >= 3 ? "*" : ""}`).join(" ");
+  return words
+    .map((w, i) => `"${w}"${i === words.length - 1 && w.length >= 3 ? "*" : ""}`)
+    .join(" ");
 };
 
 const notLoaded = (e: unknown) => {
   if (String((e as Error)?.message ?? e).includes("no such table"))
-    throw new Error("The authorities list isn't loaded yet: the next deploy loads it from data/authorities.csv.");
+    throw new Error(
+      "The authorities list isn't loaded yet: the next deploy loads it from data/authorities.csv.",
+    );
   throw e;
 };
 
@@ -95,7 +99,10 @@ export async function findAuthorities({
     if (fts) binds.push(q, q, q);
     binds.push(Math.max(1, Math.min(Number(limit) || 50, 500)));
 
-    const { results } = await db().prepare(sql).bind(...binds).all<Row>();
+    const { results } = await db()
+      .prepare(sql)
+      .bind(...binds)
+      .all<Row>();
     let hidden = 0;
     if (!withDefunct) {
       // Say how many defunct ones were left out, so a caller knows to ask for them.

@@ -1,7 +1,12 @@
 // What each tool does: the JSON-only tools of stef7/mcp-tools' mcp-righttoknow worker.
 
 import {
-  ORIGIN, anchorOf, cleanSnippet, requestRef, slugOf, toEntry,
+  ORIGIN,
+  anchorOf,
+  cleanSnippet,
+  requestRef,
+  slugOf,
+  toEntry,
   type RawEvent,
 } from "./alaveteli";
 import { findAuthorities } from "./authorities";
@@ -85,7 +90,10 @@ const authorityLinks = (slug: string) => ({
   track: `${ORIGIN}/track/body/${slug}`,
   change_request: `${ORIGIN}/change_request/new/${slug}`,
 });
-const userLinks = (slug: string) => ({ page: `${ORIGIN}/user/${slug}`, track: `${ORIGIN}/track/user/${slug}` });
+const userLinks = (slug: string) => ({
+  page: `${ORIGIN}/user/${slug}`,
+  track: `${ORIGIN}/track/user/${slug}`,
+});
 const searchLinks = (query: string) => ({
   page: `${ORIGIN}/search/${encodeURIComponent(query)}`,
   track: `${ORIGIN}/track/search/${encodeURIComponent(query)}`,
@@ -156,7 +164,9 @@ export const RUNNERS = {
       disclosure_log: body.disclosure_log,
       publication_scheme: body.publication_scheme,
       notes: body.notes,
-      tags: Object.fromEntries(((body.tags ?? []) as [string, string | null][]).map(([k, v]) => [k, v ?? true])),
+      tags: Object.fromEntries(
+        ((body.tags ?? []) as [string, string | null][]).map(([k, v]) => [k, v ?? true]),
+      ),
       counts: body.info,
       links: authorityLinks(slug),
       ...(events ? { events } : {}),
@@ -169,7 +179,10 @@ export const RUNNERS = {
 
   async user({ user, since }: Args, ctx: ExecutionContext) {
     const slug = slugOf(need(user, "user", "user"), "user");
-    const [profile, events] = await Promise.all([getJson(`/user/${slug}.json`, ctx), feed("user", slug, ctx, since)]);
+    const [profile, events] = await Promise.all([
+      getJson(`/user/${slug}.json`, ctx),
+      feed("user", slug, ctx, since),
+    ]);
     return { url: `${ORIGIN}/user/${slug}`, profile, links: userLinks(slug), events };
   },
 
@@ -219,7 +232,10 @@ export const RUNNERS = {
       description: string | null;
       citable_path: string;
     };
-    const list = await getJson<Citation[]>(`/citations.json${page > 1 ? `?page=${page}` : ""}`, ctx);
+    const list = await getJson<Citation[]>(
+      `/citations.json${page > 1 ? `?page=${page}` : ""}`,
+      ctx,
+    );
     return {
       page,
       citations: list.map((c) => ({
@@ -238,6 +254,9 @@ export const RUNNERS = {
     if (a.default_letter && a.body) throw new Error("Give `default_letter` or `body`, not both.");
     const slug = slugOf(need(a.authority, "authority", "draft_request"), "body");
     const url = `${ORIGIN}/new/${slug}${qs({ title: a.title, default_letter: a.default_letter, body: a.body, tags: a.tags })}`;
-    return { url, note: "Nothing is sent: the human opens this, checks the text and sends it from Right To Know." };
+    return {
+      url,
+      note: "Nothing is sent: the human opens this, checks the text and sends it from Right To Know.",
+    };
   },
 };

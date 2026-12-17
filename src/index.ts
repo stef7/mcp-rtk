@@ -22,7 +22,8 @@ function log(fields: Record<string, unknown>) {
 
 const apiHandler = {
   async fetch(request: Request, _env: Env, ctx: ExecutionContext) {
-    if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
+    if (request.method !== "POST")
+      return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
     const message = await request.json<any>().catch(() => null);
     if (!message?.method) return new Response("Expected a JSON-RPC message", { status: 400 });
     const user = (ctx.props as { user?: string } | undefined)?.user ?? null;
@@ -35,7 +36,9 @@ const defaultHandler = {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
     if (url.pathname === "/") {
-      return new Response("mcp-rtk: a test MCP server. Connect to /mcp.\n", { headers: { "Content-Type": "text/plain" } });
+      return new Response("mcp-rtk: a test MCP server. Connect to /mcp.\n", {
+        headers: { "Content-Type": "text/plain" },
+      });
     }
     if (url.pathname !== "/authorize") return new Response("Not found", { status: 404 });
 
@@ -46,7 +49,11 @@ const defaultHandler = {
         const description = await oauth.describeConsent(authRequest);
         const { handle, headers } = await oauth.beginConsent(authRequest);
         headers.set("Content-Type", "text/html; charset=utf-8");
-        log({ event: "consent_shown", client: description.clientName, domain: description.clientDomain ?? null });
+        log({
+          event: "consent_shown",
+          client: description.clientName,
+          domain: description.clientDomain ?? null,
+        });
         return new Response(consentPage(description, handle), { headers });
       }
 

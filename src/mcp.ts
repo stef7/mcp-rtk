@@ -5,7 +5,6 @@ import { RUNNERS } from "./tools";
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 
-
 type JsonRpcRequest = { jsonrpc: "2.0"; id?: string | number; method: string; params?: any };
 
 // The JSON-only tools of stef7/mcp-tools' mcp-righttoknow worker: everything it reads without
@@ -23,8 +22,12 @@ const STATES =
   "partially_successful, internal_review, error_message, requires_admin, user_withdrawn, " +
   "attention_requested, vexatious, not_foi";
 
-
-const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
+const READ = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+} as const;
 const READ_LOCAL = { ...READ, openWorldHint: false } as const;
 
 const TOOLS = [
@@ -42,7 +45,10 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       required: ["query"],
-      properties: { query: { type: "string", description: "Search terms and operators." }, since: SINCE },
+      properties: {
+        query: { type: "string", description: "Search terms and operators." },
+        since: SINCE,
+      },
     },
     annotations: READ,
   },
@@ -74,7 +80,8 @@ const TOOLS = [
         kind: {
           type: "string",
           enum: ["search", "body", "user", "request", "list"],
-          description: "Which feed: a search, an authority (body), a user, one request, or a site-wide list.",
+          description:
+            "Which feed: a search, an authority (body), a user, one request, or a site-wide list.",
         },
         value: {
           type: "string",
@@ -122,10 +129,17 @@ const TOOLS = [
       type: "object",
       properties: {
         query: { type: "string", description: "Words to match, e.g. 'health' or 'home affairs'." },
-        tags: { type: "array", items: { type: "string" }, description: "Tags every result must carry (without any ':value' part)." },
+        tags: {
+          type: "array",
+          items: { type: "string" },
+          description: "Tags every result must carry (without any ':value' part).",
+        },
         limit: { type: "integer", description: "Most results to return. Default 50." },
         notes: { type: "boolean", description: "Include each authority's notes. Default false." },
-        include_defunct: { type: "boolean", description: "Include authorities tagged defunct. Default false." },
+        include_defunct: {
+          type: "boolean",
+          description: "Include authorities tagged defunct. Default false.",
+        },
       },
     },
     annotations: READ_LOCAL,
@@ -181,8 +195,14 @@ const TOOLS = [
       properties: {
         authority: { type: "string", description: "Authority slug or URL." },
         title: { type: "string", description: "The request's summary." },
-        default_letter: { type: "string", description: "The letter's text, without salutation or sign-off." },
-        body: { type: "string", description: "The whole letter instead, salutation and sign-off included." },
+        default_letter: {
+          type: "string",
+          description: "The letter's text, without salutation or sign-off.",
+        },
+        body: {
+          type: "string",
+          description: "The whole letter instead, salutation and sign-off included.",
+        },
         tags: { type: "string", description: "Space-separated tags, machine tags as key:value." },
       },
     },
@@ -198,7 +218,11 @@ function error(id: JsonRpcRequest["id"], code: number, message: string) {
   return Response.json({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 }
 
-export async function handleMcp(message: JsonRpcRequest, user: string | null, ctx: ExecutionContext) {
+export async function handleMcp(
+  message: JsonRpcRequest,
+  user: string | null,
+  ctx: ExecutionContext,
+) {
   // Notifications have no id and get no answer.
   if (message.id === undefined) return new Response(null, { status: 202 });
 
@@ -230,12 +254,18 @@ export async function handleMcp(message: JsonRpcRequest, user: string | null, ct
 async function callTool(message: JsonRpcRequest, user: string | null, ctx: ExecutionContext) {
   const { name, arguments: args = {} } = message.params ?? {};
   // Own keys only, so `toString` and the like are not tools.
-  if (typeof name !== "string" || !Object.hasOwn(RUNNERS, name)) return error(message.id, -32602, `Unknown tool: ${name}`);
+  if (typeof name !== "string" || !Object.hasOwn(RUNNERS, name))
+    return error(message.id, -32602, `Unknown tool: ${name}`);
   try {
     const value = await RUNNERS[name as keyof typeof RUNNERS](args, ctx);
     console.log(JSON.stringify({ event: "tool_call", tool: name, user }));
-    return result(message.id, { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] });
+    return result(message.id, {
+      content: [{ type: "text", text: JSON.stringify(value, null, 2) }],
+    });
   } catch (e) {
-    return result(message.id, { isError: true, content: [{ type: "text", text: (e as Error).message }] });
+    return result(message.id, {
+      isError: true,
+      content: [{ type: "text", text: (e as Error).message }],
+    });
   }
 }

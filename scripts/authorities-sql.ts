@@ -11,7 +11,11 @@ const all = parseAuthorities(csv).filter((a) => a.slug && a.name);
 if (!all.length) throw new Error("data/authorities.csv has no authorities.");
 
 const q = (v: string | number | undefined | null) =>
-  v === undefined || v === null ? "NULL" : typeof v === "number" ? String(v) : `'${v.replaceAll("'", "''")}'`;
+  v === undefined || v === null
+    ? "NULL"
+    : typeof v === "number"
+      ? String(v)
+      : `'${v.replaceAll("'", "''")}'`;
 
 const out: string[] = [
   // Drop in dependency order: the search index reads from authorities.
@@ -43,17 +47,32 @@ all.forEach((a, i) => {
   const id = i + 1;
   out.push(
     `INSERT INTO authorities VALUES (${[
-      id, a.slug, a.name, a.short_name, JSON.stringify(a.tags), a.home_page, a.publication_scheme,
-      a.disclosure_log, a.notes, a.updated_at, "defunct" in a.tags ? 1 : 0,
-    ].map(q).join(", ")});`,
+      id,
+      a.slug,
+      a.name,
+      a.short_name,
+      JSON.stringify(a.tags),
+      a.home_page,
+      a.publication_scheme,
+      a.disclosure_log,
+      a.notes,
+      a.updated_at,
+      "defunct" in a.tags ? 1 : 0,
+    ]
+      .map(q)
+      .join(", ")});`,
   );
   for (const [tag, value] of Object.entries(a.tags))
-    out.push(`INSERT OR IGNORE INTO authority_tags VALUES (${id}, ${q(tag)}, ${value === true ? "NULL" : q(value)});`);
+    out.push(
+      `INSERT OR IGNORE INTO authority_tags VALUES (${id}, ${q(tag)}, ${value === true ? "NULL" : q(value)});`,
+    );
 });
 
 out.push("INSERT INTO authorities_fts(authorities_fts) VALUES ('rebuild');");
 const sha = createHash("sha256").update(csv).digest("hex");
-out.push(`INSERT INTO meta VALUES ('csv_sha256', ${q(sha)}), ('loaded_at', ${q(new Date().toISOString())});`);
+out.push(
+  `INSERT INTO meta VALUES ('csv_sha256', ${q(sha)}), ('loaded_at', ${q(new Date().toISOString())});`,
+);
 
 process.stdout.write(out.join("\n") + "\n");
 process.stderr.write(`${all.length} authorities, csv sha256 ${sha}\n`);
