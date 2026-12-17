@@ -106,18 +106,21 @@ const TOOLS = [
     title: "Find authorities",
     description:
       "Find authorities on Right To Know by name and tag, from a copy of the site's full list. " +
-      "Matches every word of `query` against name, short name and slug, so 'home affairs' or " +
-      "'ANU' both work; `tags` keeps only authorities carrying all of them, e.g. ['federal'], " +
-      "['university'], ['council', 'vic'], ['foi_no']. Returns each one's slug (for `authority`, " +
-      "and requested_from: in `search`), names, tags, home page and disclosure log. With neither " +
+      "Every word of `query` must match the name, short name, slug or notes, and the last word " +
+      "also matches as a prefix ('educ' finds Education). Name matches rank first, as on the site. " +
+      "`tags` keeps only authorities carrying all of them, e.g. ['federal'], ['university'], " +
+      "['council', 'vic'], ['foi_no']. Defunct authorities are left out unless include_defunct is " +
+      "true; defunct_hidden says how many were. Returns each one's slug (for `authority`, and " +
+      "requested_from: in `search`), names, tags, home page and disclosure log. With neither " +
       "query nor tags, returns the tags in use and how many authorities carry each.",
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "Words to match in the name, e.g. 'health'." },
+        query: { type: "string", description: "Words to match, e.g. 'health' or 'home affairs'." },
         tags: { type: "array", items: { type: "string" }, description: "Tags every result must carry (without any ':value' part)." },
         limit: { type: "integer", description: "Most results to return. Default 50." },
         notes: { type: "boolean", description: "Include each authority's notes. Default false." },
+        include_defunct: { type: "boolean", description: "Include authorities tagged defunct. Default false." },
       },
     },
     annotations: { readOnlyHint: true, openWorldHint: false },

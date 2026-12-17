@@ -8,7 +8,8 @@
   "workers_dev": true,
   // No id: wrangler creates the namespace on the first deploy and reuses it after.
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],
-  // data/authorities.csv is bundled as text: the site's own copy sits behind a challenge.
-  "rules": [{ "type": "Text", "globs": ["**/*.csv"], "fallthrough": true }],
+  // The authorities list, loaded from data/authorities.csv by the deploy workflow (the site's own
+  // copy sits behind a challenge). No id: wrangler creates the database on the first deploy.
+  "d1_databases": [{ "binding": "AUTHORITIES", "database_name": "mcp-rtk-authorities" }],
   "observability": { "enabled": true }
 }

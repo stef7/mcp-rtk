@@ -1,10 +1,10 @@
 // What each tool does: the JSON-only tools of stef7/mcp-tools' mcp-righttoknow worker.
 
 import {
-  ORIGIN, anchorOf, cleanSnippet, findAuthorities, parseAuthorities, requestRef, slugOf, tagCounts, toEntry,
-  type Authority, type RawEvent,
+  ORIGIN, anchorOf, cleanSnippet, requestRef, slugOf, toEntry,
+  type RawEvent,
 } from "./alaveteli";
-import authoritiesCsv from "../data/authorities.csv";
+import { findAuthorities } from "./authorities";
 import { getJson } from "./rtk";
 
 type RequestJson = {
@@ -65,10 +65,6 @@ const need = <T>(v: T | undefined, what: string, action: string): T => {
 };
 
 type Args = Record<string, any>;
-
-// Parsed once per isolate from the copy in the repo.
-let authorityList: Authority[] | undefined;
-const allAuthorities = () => (authorityList ??= parseAuthorities(authoritiesCsv));
 
 /** What a human can do next on the site, attached to each response. Every form needs them signed in there. */
 const requestLinks = (slug: string) => ({
@@ -165,20 +161,8 @@ export const RUNNERS = {
     };
   },
 
-  async authorities({ query = "", tags = [], limit = 50, notes = false }: Args) {
-    const all = allAuthorities();
-    if (!all.length) throw new Error("The authorities list is empty: data/authorities.csv needs the site's export.");
-    if (!String(query).trim() && !tags.length) return { total: all.length, tags: tagCounts(all) };
-    const found = findAuthorities(all, query, tags);
-    return {
-      total: all.length,
-      matched: found.length,
-      authorities: found.slice(0, Math.max(1, limit)).map(({ notes: n, ...a }) => ({
-        ...a,
-        url: `${ORIGIN}/body/${a.slug}`,
-        ...(notes && n ? { notes: n } : {}),
-      })),
-    };
+  async authorities(args: Args) {
+    return findAuthorities(args);
   },
 
   async user({ user, since }: Args, ctx: ExecutionContext) {

@@ -18,8 +18,17 @@ Every step is logged as one JSON line (`challenge`, `mcp`, `consent_shown`, `con
 
 ## Authorities list
 
-`authorities` searches `data/authorities.csv`, a copy of the site's export.  
-The export sits behind a Cloudflare challenge, so refresh it by hand: download https://www.righttoknow.org.au/body/all-authorities.csv in a browser and commit it over the old one.
+`authorities` searches a D1 database (`mcp-rtk-authorities`) loaded from `data/authorities.csv`, a copy of the site's export.  
+The export sits behind a Cloudflare challenge, so refresh it by hand: download https://www.righttoknow.org.au/body/all-authorities.csv in a browser and commit it over the old one.  
+The deploy workflow turns the CSV into SQL with `scripts/authorities-sql.ts` and reloads the tables only when the CSV has changed.  
+Search uses SQLite's FTS5: a match in the name or short name ranks above one only in the notes, and defunct authorities are left out unless asked for.
+
+To load it locally for `wrangler dev`:
+
+```
+node --experimental-strip-types scripts/authorities-sql.ts > authorities.sql
+npx wrangler d1 execute mcp-rtk-authorities --local --file authorities.sql
+```
 
 ## Deploy
 

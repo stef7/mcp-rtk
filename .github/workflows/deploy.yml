@@ -30,6 +30,20 @@ jobs:
             exit 1
           fi
           npx wrangler deploy
+      - name: Load the authorities list
+        # Reloads the D1 tables only when data/authorities.csv has changed since the last load.
+        run: |
+          node --experimental-strip-types scripts/authorities-sql.ts > authorities.sql 2> sql.log
+          cat sql.log
+          want=$(sed -n 's/.*csv sha256 //p' sql.log)
+          have=$(npx wrangler d1 execute mcp-rtk-authorities --remote --json \
+            --command "SELECT value FROM meta WHERE key = 'csv_sha256'" 2>/dev/null \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].results[0]?.value??"")}catch{console.log("")}})')
+          if [ "$want" = "$have" ]; then
+            echo "The authorities list is already loaded."
+          else
+            npx wrangler d1 execute mcp-rtk-authorities --remote --yes --file authorities.sql
+          fi
       - name: Set the access code
         if: env.ACCESS_CODE != ''
         run: printf '%s' "$ACCESS_CODE" | npx wrangler secret put ACCESS_CODE
