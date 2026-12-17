@@ -17,12 +17,9 @@ Every step is logged as one JSON line (`mcp`, `challenge`, `consent_shown`, `con
 
 ## Deploy
 
-```bash
-npm install
-npx wrangler kv namespace create OAUTH_KV   # put the id in wrangler.jsonc
-npx wrangler secret put ACCESS_CODE
-npx wrangler deploy
-```
+Every push to `main` deploys through `.github/workflows/deploy.yml`.  
+It needs 3 repository secrets: `CLOUDFLARE_API_TOKEN` (the "Edit Cloudflare Workers" template), `CLOUDFLARE_ACCOUNT_ID` and `ACCESS_CODE`.  
+Wrangler creates the KV namespace on the first deploy.
 
 Then add `https://<worker>/mcp` as a custom connector in your MCP client.
 
