@@ -12,8 +12,6 @@ import { consentPage, escapeHtml } from "./consent";
 interface Env {
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: OAuthHelpers;
-  /** Shared code the consent screen asks for, so only invited testers get tokens. */
-  ACCESS_CODE: string;
 }
 
 const SCOPES = ["read"];
@@ -57,11 +55,6 @@ const defaultHandler = {
         const handle = String(form.get("handle") ?? "");
         if (form.get("decision") !== "allow") {
           const denied = await oauth.denyConsent(request, handle);
-          return new Response(null, { status: 302, headers: denied.headers });
-        }
-        if (!env.ACCESS_CODE || form.get("access_code") !== env.ACCESS_CODE) {
-          // The handle works once, so a wrong code means starting again from the client.
-          const denied = await oauth.denyConsent(request, handle, { description: "Wrong access code" });
           return new Response(null, { status: 302, headers: denied.headers });
         }
         const approved = await oauth.approveConsent(request, handle, { scope: SCOPES });
