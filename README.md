@@ -47,6 +47,8 @@ Then add `https://<worker>/mcp` as a custom connector in your MCP client.
 - `npm run format:check`: oxfmt (`npm run format` fixes it).
 - `npm test`: Vitest inside the Workers runtime, with local KV and D1.
 
+Dependabot proposes updates to the pinned actions and npm packages once a week.
+
 The tests load the authorities list into a local D1, and answer Right To Know calls with a stub of `fetch`, so they never reach the live site.
 
 ## Licence
