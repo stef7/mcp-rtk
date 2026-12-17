@@ -1,29 +1,39 @@
 {
   "name": "mcp-rtk",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "type": "module",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "private": true,
+  "description": "A test MCP server over Right To Know's public JSON, on Cloudflare Workers",
+  "keywords": [],
+  "homepage": "https://github.com/stef7/mcp-rtk#readme",
+  "bugs": {
+    "url": "https://github.com/stef7/mcp-rtk/issues"
   },
+  "license": "MIT",
+  "author": "",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/stef7/mcp-rtk.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/stef7/mcp-rtk/issues"
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc",
+    "lint": "oxlint --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "vitest run",
+    "check": "tsc && oxlint --deny-warnings && oxfmt --check && vitest run"
   },
-  "homepage": "https://github.com/stef7/mcp-rtk#readme",
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^1.4.2"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.0",
     "@cloudflare/workers-types": "^5.20261216.1",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
     "wrangler": "^4.175.0"
   }
 }
