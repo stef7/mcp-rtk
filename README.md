@@ -10,7 +10,8 @@ It tests the sign-in flow a Right To Know MCP server would use: the client signs
   Clients can identify themselves with a client ID metadata document or register dynamically.  
 - The one extra screen is the consent page in `src/consent.ts`.  
   It asks for a shared access code, so only invited testers get tokens.  
-- 8 tools, ported from the JSON-only tools of `stef7/mcp-tools`' mcp-righttoknow worker: `search`, `request`, `feed`, `authority`, `user`, `site`, `citations` and `link`.  
+- 8 tools, ported from the JSON-only tools of `stef7/mcp-tools`' mcp-righttoknow worker: `search`, `request`, `feed`, `authority`, `user`, `site`, `citations` and `draft_request`.  
+  Instead of a separate `link` tool, request, authority, user and search results carry the site links a human needs next.  
   They read the site's public `.json` pages with a named User-Agent, and cache each answer for an hour.
 
 Every step is logged as one JSON line (`challenge`, `mcp`, `consent_shown`, `consent_approved`, `tool_call`), visible in Workers Logs.

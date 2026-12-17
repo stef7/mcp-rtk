@@ -62,10 +62,33 @@ const need = <T>(v: T | undefined, what: string, action: string): T => {
 
 type Args = Record<string, any>;
 
+/** What a human can do next on the site, attached to each response. Every form needs them signed in there. */
+const requestLinks = (slug: string) => ({
+  page: `${ORIGIN}/request/${slug}`,
+  reply: `${ORIGIN}/request/${slug}/followups/new`,
+  internal_review: `${ORIGIN}/request/${slug}/followups/new?internal_review=1`,
+  annotate: `${ORIGIN}/request/${slug}/annotate`,
+  add_citation: `${ORIGIN}/request/${slug}/citations/new`,
+  download_zip: `${ORIGIN}/request/${slug}/download`,
+  track: `${ORIGIN}/request/${slug}/track`,
+  report: `${ORIGIN}/request/${slug}/report/new`,
+});
+const authorityLinks = (slug: string) => ({
+  page: `${ORIGIN}/body/${slug}`,
+  new_request: `${ORIGIN}/new/${slug}`,
+  track: `${ORIGIN}/track/body/${slug}`,
+  change_request: `${ORIGIN}/change_request/new/${slug}`,
+});
+const userLinks = (slug: string) => ({ page: `${ORIGIN}/user/${slug}`, track: `${ORIGIN}/track/user/${slug}` });
+const searchLinks = (query: string) => ({
+  page: `${ORIGIN}/search/${encodeURIComponent(query)}`,
+  track: `${ORIGIN}/track/search/${encodeURIComponent(query)}`,
+});
+
 export const RUNNERS = {
   async search({ query, since }: Args, ctx: ExecutionContext) {
     const entries = await feed("search", need(query, "query", "search"), ctx, since);
-    return { query, count: entries.length, entries };
+    return { query, count: entries.length, entries, links: searchLinks(query) };
   },
 
   async request({ request }: Args, ctx: ExecutionContext) {
@@ -90,6 +113,8 @@ export const RUNNERS = {
         short_name: meta.public_body.short_name || undefined,
       },
       requester: meta.user && { slug: meta.user.url_name, name: meta.user.name },
+      // Reply to one response with followups/new/<n>, the number in an event's `incoming-<n>`.
+      links: requestLinks(meta.url_title),
       events: (meta.info_request_events ?? []).map((e) => {
         const snippet = snippets.get(e.id);
         return {
@@ -127,6 +152,7 @@ export const RUNNERS = {
       notes: body.notes,
       tags: Object.fromEntries(((body.tags ?? []) as [string, string | null][]).map(([k, v]) => [k, v ?? true])),
       counts: body.info,
+      links: authorityLinks(slug),
       ...(events ? { events } : {}),
     };
   },
@@ -134,7 +160,7 @@ export const RUNNERS = {
   async user({ user, since }: Args, ctx: ExecutionContext) {
     const slug = slugOf(need(user, "user", "user"), "user");
     const [profile, events] = await Promise.all([getJson(`/user/${slug}.json`, ctx), feed("user", slug, ctx, since)]);
-    return { url: `${ORIGIN}/user/${slug}`, profile, events };
+    return { url: `${ORIGIN}/user/${slug}`, profile, links: userLinks(slug), events };
   },
 
   async site(_args: Args, ctx: ExecutionContext) {
@@ -197,45 +223,11 @@ export const RUNNERS = {
     };
   },
 
-  async link(a: Args) {
-    const slug = () => {
-      const ref = requestRef(need(a.request, "request", a.action));
-      if (!("slug" in ref)) throw new Error("Pass the request's slug, not its numeric id.");
-      return ref.slug;
-    };
-    const body = () => slugOf(need(a.authority, "authority", a.action), "body");
-    const url = (() => {
-      switch (a.action) {
-        case "new_request":
-          if (a.default_letter && a.body) throw new Error("Give `default_letter` or `body`, not both.");
-          return `/new/${body()}${qs({ title: a.title, default_letter: a.default_letter, body: a.body, tags: a.tags })}`;
-        case "reply":
-          return `/request/${slug()}/followups/new${a.incoming_message_id ? `/${a.incoming_message_id}` : ""}`;
-        case "internal_review":
-          return `/request/${slug()}/followups/new?internal_review=1`;
-        case "annotate":
-          return `/request/${slug()}/annotate`;
-        case "report":
-          return `/request/${slug()}/report/new`;
-        case "add_citation":
-          return `/request/${slug()}/citations/new`;
-        case "download_zip":
-          return `/request/${slug()}/download`;
-        case "track":
-          if (a.request) return `/request/${slug()}/track`;
-          if (a.authority) return `/track/body/${body()}`;
-          if (a.user) return `/track/user/${slugOf(a.user, "user")}`;
-          return `/track/search/${encodeURIComponent(need(a.query, "request, authority, user or query", "track"))}`;
-        case "change_request":
-          return a.authority ? `/change_request/new/${body()}` : "/change_request/new";
-        case "select_authority":
-          return `/select_authority${qs({ query: a.query })}`;
-        case "contact":
-          return "/help/contact";
-        default:
-          throw new Error(`Unknown action: ${a.action}`);
-      }
-    })();
-    return { action: a.action, url: ORIGIN + url };
+  // The one link that needs input: a new request with its text filled in.
+  async draft_request(a: Args) {
+    if (a.default_letter && a.body) throw new Error("Give `default_letter` or `body`, not both.");
+    const slug = slugOf(need(a.authority, "authority", "draft_request"), "body");
+    const url = `${ORIGIN}/new/${slug}${qs({ title: a.title, default_letter: a.default_letter, body: a.body, tags: a.tags })}`;
+    return { url, note: "Nothing is sent: the human opens this, checks the text and sends it from Right To Know." };
   },
 };

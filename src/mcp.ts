@@ -23,10 +23,6 @@ const STATES =
   "partially_successful, internal_review, error_message, requires_admin, user_withdrawn, " +
   "attention_requested, vexatious, not_foi";
 
-const LINKS = [
-  "new_request", "reply", "internal_review", "annotate", "report", "add_citation",
-  "download_zip", "track", "change_request", "select_authority", "contact",
-] as const;
 
 const READ = { readOnlyHint: true, openWorldHint: true } as const;
 
@@ -142,37 +138,23 @@ const TOOLS = [
     annotations: READ,
   },
   {
-    name: "link",
-    title: "Build a link",
+    name: "draft_request",
+    title: "Draft a new request",
     description:
-      "Build a Right To Know link for the user to open: nothing is fetched or sent, and " +
-      "every form needs them signed in on the site. Actions: new_request (to `authority`, " +
-      "pre-filled with `title`, and `default_letter` or `body`, plus `tags`), reply (a " +
-      "follow-up on `request`, to one `incoming_message_id` if given), internal_review, " +
-      "annotate, report, add_citation, download_zip (every message and attachment), track " +
-      "(email alerts for a `request`, `authority`, `user` or `query`), change_request " +
-      "(update an `authority`'s FOI address, or suggest a new authority), select_authority " +
-      "(start a request by choosing an authority, optionally from `query`), contact.",
+      "Build a link that opens Right To Know's new-request form to `authority`, filled in with " +
+      "`title`, and `default_letter` (the site adds its own 'Dear…' and sign-off) or `body` (the " +
+      "whole letter), plus `tags`. Nothing is sent: the human checks it and sends it on the site. " +
+      "Other links (reply, annotate, track, download) come with the request, authority, user " +
+      "and search results.",
     inputSchema: {
       type: "object",
-      required: ["action"],
+      required: ["authority"],
       properties: {
-        action: { type: "string", enum: [...LINKS] },
         authority: { type: "string", description: "Authority slug or URL." },
-        request: { type: "string", description: "Request slug or request URL." },
-        user: { type: "string", description: "User slug or URL (track only)." },
-        query: { type: "string", description: "Search query (track, select_authority)." },
-        title: { type: "string", description: "new_request: the request's summary." },
-        default_letter: {
-          type: "string",
-          description: "new_request: the letter's text; the site wraps its own 'Dear…' and sign-off around it.",
-        },
-        body: { type: "string", description: "new_request: the whole letter instead, salutation and sign-off included." },
-        tags: { type: "string", description: "new_request: space-separated tags, machine tags as key:value." },
-        incoming_message_id: {
-          type: "integer",
-          description: "reply: the response being answered (the number in `incoming-<n>`).",
-        },
+        title: { type: "string", description: "The request's summary." },
+        default_letter: { type: "string", description: "The letter's text, without salutation or sign-off." },
+        body: { type: "string", description: "The whole letter instead, salutation and sign-off included." },
+        tags: { type: "string", description: "Space-separated tags, machine tags as key:value." },
       },
     },
     annotations: { readOnlyHint: true, openWorldHint: false },
