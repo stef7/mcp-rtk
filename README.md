@@ -33,7 +33,7 @@ npx wrangler d1 execute mcp-rtk-authorities --local --file authorities.sql
 ## Deploy
 
 Every push to `main` deploys through `.github/workflows/deploy.yml`.  
-It needs 2 repository secrets: `CLOUDFLARE_API_TOKEN` (the "Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`.  
+It needs 2 repository secrets: `CLOUDFLARE_API_TOKEN` (the "Edit Cloudflare Workers" template plus Account, D1, Edit, which the template leaves out) and `CLOUDFLARE_ACCOUNT_ID`.  
 Wrangler creates the KV namespace on the first deploy.
 
 Then add `https://<worker>/mcp` as a custom connector in your MCP client.
