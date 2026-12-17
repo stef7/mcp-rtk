@@ -5,8 +5,10 @@ import { fetchRtkJson } from "./rtk";
 
 export const PROTOCOL_VERSION = "2025-11-25";
 
-// Methods anyone may call without signing in: enough to connect and see the tools.
-export const OPEN_METHODS = new Set(["initialize", "notifications/initialized", "ping", "tools/list"]);
+// Methods that read data, so need a signed-in caller. Everything else, including methods this
+// server doesn't know (claude.ai tries `server/discover` before `initialize`), is answered without
+// a token, so a client can connect and list the tools without signing in.
+export const SIGN_IN_METHODS = new Set(["tools/call", "resources/read", "prompts/get"]);
 
 type JsonRpcRequest = { jsonrpc: "2.0"; id?: string | number; method: string; params?: any };
 

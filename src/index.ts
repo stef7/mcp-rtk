@@ -1,13 +1,13 @@
 // mcp-rtk: anyone can connect and list the tools; calling one asks the client to sign in.
 //
-// Requests to /mcp with no Authorization header are let through only for the methods in
-// OPEN_METHODS. Everything else goes to OAuthProvider, which answers a missing token with
+// Requests to /mcp with no Authorization header are answered directly unless their method is in
+// SIGN_IN_METHODS. Those go to OAuthProvider, which answers a missing token with
 // 401 and a WWW-Authenticate challenge pointing at the protected resource metadata. That
 // challenge, arriving on a tool call instead of at connect, is what this server tests.
 
 import OAuthProvider, { AuthorizationError } from "@cloudflare/workers-oauth-provider";
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
-import { handleMcp, OPEN_METHODS } from "./mcp";
+import { handleMcp, SIGN_IN_METHODS } from "./mcp";
 import { consentPage, escapeHtml } from "./consent";
 
 interface Env {
@@ -118,7 +118,7 @@ export default {
     if (url.pathname === "/mcp" && !signedIn) {
       if (request.method === "POST") {
         const message = await request.clone().json<any>().catch(() => null);
-        if (message && OPEN_METHODS.has(message.method)) {
+        if (message?.method && !SIGN_IN_METHODS.has(message.method)) {
           log({ event: "mcp", method: message.method, signed_in: false, ua: request.headers.get("User-Agent") });
           return handleMcp(message, null, ctx);
         }
