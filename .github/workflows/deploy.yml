@@ -46,5 +46,8 @@ jobs:
           --command "SELECT value FROM meta WHERE key = 'csv_sha256'"
           | jq -r '.[0].results[0].value'
           | tee sha_d1.txt
-      - run: node scripts/authorities-sql.ts > authorities.sql
-      - run: diff sha_csv.txt sha_d1.txt || npx wrangler d1 execute mcp-rtk-authorities --remote --yes --file authorities.sql
+      - run: diff sha_csv.txt sha_d1.txt || echo "AUTHORITIES_CHANGED=true" | tee -a "$GITHUB_ENV"
+      - if: env.AUTHORITIES_CHANGED
+        run: node scripts/authorities-sql.ts > authorities.sql
+      - if: env.AUTHORITIES_CHANGED
+        run: npx wrangler d1 execute mcp-rtk-authorities --remote --yes --file authorities.sql
