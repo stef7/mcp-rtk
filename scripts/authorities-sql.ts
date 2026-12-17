@@ -1,5 +1,5 @@
 // Turns data/authorities.csv into SQL that reloads the D1 authorities tables.
-// Run: node --experimental-strip-types scripts/authorities-sql.ts > authorities.sql
+// Run: node scripts/authorities-sql.ts > authorities.sql
 // The deploy workflow runs it, then loads the file with `wrangler d1 execute`.
 // The tests load the same statements into a local D1 through authoritiesSql().
 

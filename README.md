@@ -26,7 +26,7 @@ Search uses SQLite's FTS5: a match in the name or short name ranks above one onl
 To load it locally for `wrangler dev`:
 
 ```
-node --experimental-strip-types scripts/authorities-sql.ts > authorities.sql
+node scripts/authorities-sql.ts > authorities.sql
 npx wrangler d1 execute mcp-rtk-authorities --local --file authorities.sql
 ```
 
