@@ -1,8 +1,8 @@
 // Copied from stef7/mcp-tools workers/mcp-righttoknow/src/rtk.ts, which studied Alaveteli's JSON.
 
 // Right to Know runs Alaveteli. Requests, authorities, users and every feed have JSON forms,
-// which the site serves without a challenge. Message bodies and attachments are only on the HTML
-// request page, and the authority list only in a CSV, both behind a Cloudflare challenge.
+// which the site serves without a challenge. The authority list is only in a CSV behind a
+// Cloudflare challenge, so scripts/authorities-sql.ts parses a copy kept in data/.
 // Everything here is plain string work so it can be tested outside a Worker.
 
 export const ORIGIN = "https://www.righttoknow.org.au";
@@ -60,7 +60,6 @@ export const htmlToText = (html: string): string =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-const abs = (href: string) => new URL(decode(href), ORIGIN).href;
 const first = (s: string, re: RegExp) => s.match(re)?.[1];
 
 // ---------------------------------------------------------------- feeds
@@ -117,66 +116,6 @@ export const toEntry = (e: RawEvent) => {
     url: r ? `${ORIGIN}/request/${r.url_title}${anchor ? `#${anchor}` : ""}` : undefined,
   };
 };
-export type FeedEntry = ReturnType<typeof toEntry>;
-
-// ---------------------------------------------------------------- correspondence
-
-export type Attachment = {
-  name: string;
-  size?: string | undefined;
-  url: string;
-  view_url?: string | undefined;
-};
-export type Message = {
-  id: string;
-  direction: "incoming" | "outgoing";
-  author: string;
-  date: string;
-  text: string;
-  truncated?: boolean | undefined;
-  attachments: Attachment[];
-  link: string;
-};
-
-const parseAttachments = (block: string): Attachment[] =>
-  [...block.matchAll(/<li class="attachment"[\s\S]*?<\/li>/g)].map(([li = ""]) => ({
-    name: htmlToText(first(li, /class="attachment__name">([\s\S]*?)<\/p>/) ?? ""),
-    size: first(li, /class="attachment__meta">\s*([^<\s]+)/),
-    url: abs(first(li, /href="([^"]*\/attach\/(?!html\/)[^"]*)"/) ?? ""),
-    view_url: ((v) => v && abs(v))(first(li, /href="([^"]*\/attach\/html\/[^"]*)"/)),
-  }));
-
-/** Every message on a request page, oldest first. Annotations and the sidebar are ignored. */
-export const parseCorrespondence = (html: string, pageUrl: string): Message[] =>
-  html
-    .split(/(?=<div class="(?:incoming|outgoing) correspondence)/)
-    // A zero-width split at index 0 yields no empty first piece, so filter rather than slice.
-    .filter((chunk) => chunk.startsWith("<div class="))
-    .map((chunk) => {
-      const [, direction, num] = chunk.match(/id="(incoming|outgoing)-(\d+)"/) ?? [];
-      let body =
-        first(chunk, /<div class="correspondence_text">([\s\S]*?)<p class="event_actions">/) ?? "";
-      const attachBlock =
-        first(
-          body,
-          /(<div class="attachments">[\s\S]*?attachments__show-more[^>]*><\/a>\s*<\/div>)/,
-        ) ?? "";
-      body = body
-        .replace(attachBlock, "")
-        .replace(/<span class="unfold_link">[\s\S]*?<\/span>/g, "");
-      return {
-        id: `${direction}-${num}`,
-        direction: direction as Message["direction"],
-        author: htmlToText(
-          first(chunk, /correspondence__header__author[^>]*>([\s\S]*?)<\/span>/) ?? "",
-        ).replace(/\s*\n\s*/g, " "),
-        date: first(chunk, /<time datetime="([^"]+)"/) ?? "",
-        text: htmlToText(body),
-        attachments: parseAttachments(attachBlock),
-        link: `${pageUrl.split(/[?#]/)[0]}#${direction}-${num}`,
-      };
-    })
-    .filter((m) => m.direction);
 
 // ---------------------------------------------------------------- references
 
@@ -284,122 +223,4 @@ export const parseAuthorities = (csv: string): Authority[] => {
     notes: get(r, at.notes),
     updated_at: get(r, at.updated),
   }));
-};
-
-/**
- * Authorities whose name, short name or slug holds every word of `query`, and that carry every
- * tag in `tags`. Exact and leading matches on the short name or name rank first.
- */
-export const findAuthorities = (all: Authority[], query = "", tags: string[] = []) => {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const q = words.join(" ");
-  const hay = (a: Authority) => `${a.name} ${a.short_name ?? ""} ${a.slug}`.toLowerCase();
-  const score = (a: Authority) => {
-    const short = (a.short_name ?? "").toLowerCase();
-    const name = a.name.toLowerCase();
-    if (!q) return 0;
-    if (short === q || name === q || a.slug === q) return 0;
-    if (name.startsWith(q) || short.startsWith(q)) return 1;
-    return 2;
-  };
-  return all
-    .filter((a) => tags.every((t) => t in a.tags))
-    .filter((a) => words.every((w) => hay(a).includes(w)))
-    .sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
-};
-
-/** How many authorities carry each tag, most first. */
-export const tagCounts = (all: Authority[]) => {
-  const n = new Map<string, number>();
-  for (const a of all) for (const t of Object.keys(a.tags)) n.set(t, (n.get(t) ?? 0) + 1);
-  return Object.fromEntries([...n].sort((a, b) => b[1] - a[1]));
-};
-
-// ---------------------------------------------------------------- repeats
-
-/** Where omitted text first appeared: a message on the same request. */
-export type Omission = { from: string; date: string; paragraphs: number; chars: number };
-
-/** Paragraphs, and list items within them, with the separators kept so the text can be rebuilt. */
-const UNIT_SPLIT = /(\n{2,}|\n(?=(?:\d{1,2}\.|\([a-z0-9]{1,3}\)|•)\s))/;
-/** Shorter than this ("Dear Mr Smith", "Kind regards") is kept even when repeated. */
-const MIN_REPEAT = 60;
-
-/** Same words, whatever the line wrapping, case or curly quotes. */
-const norm = (s: string) =>
-  s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
-
-/**
- * Each message's text with paragraphs that already appeared word for word in an earlier message
- * on the page taken out. Each stretch of them becomes one marker naming the messages it repeats,
- * and a short line caught between two repeats ("SCOPE:") goes with them. Agencies restate the
- * whole request at the top of most letters; this lets a preview reach what a letter says.
- * Messages are read in page order, oldest first.
- */
-export const withoutRepeats = (msgs: Message[]) => {
-  const seen = new Map<string, { id: string; date: string }>();
-  const out = new Map<string, { text: string; omitted: Omission[] }>();
-  for (const m of msgs) {
-    const parts = m.text.split(UNIT_SPLIT);
-    const units = [] as {
-      text: string;
-      sep: string;
-      key: string;
-      from?: { id: string; date: string } | undefined;
-    }[];
-    for (let i = 0; i < parts.length; i += 2) {
-      const text = parts[i] ?? "";
-      const key = norm(text);
-      units.push({
-        text,
-        sep: parts[i + 1] ?? "",
-        key,
-        from: key.length >= MIN_REPEAT ? seen.get(key) : undefined,
-      });
-    }
-    // A short line between two repeats (a heading such as "SCOPE:") is part of the repeat.
-    units.forEach((u, i) => {
-      if (u.from || u.key.length >= MIN_REPEAT) return;
-      const before = units
-        .slice(0, i)
-        .reverse()
-        .find((x) => x.key);
-      const after = units.slice(i + 1).find((x) => x.key);
-      if (before?.from && after?.from) u.from = before.from;
-    });
-    const omitted: Omission[] = [];
-    let text = "";
-    for (let i = 0; i < units.length;) {
-      const u = units[i]!;
-      if (!u.from) {
-        text += u.text + u.sep;
-        i++;
-        continue;
-      }
-      const run: Omission[] = [];
-      let paragraphs = 0;
-      let chars = 0;
-      for (; i < units.length && units[i]!.from; i++) {
-        const { from, text: t } = units[i]!;
-        const date = from!.date.slice(0, 10);
-        const o = run.find((r) => r.from === from!.id);
-        if (o) (o.paragraphs++, (o.chars += t.length));
-        else run.push({ from: from!.id, date, paragraphs: 1, chars: t.length });
-        paragraphs++;
-        chars += t.length;
-      }
-      const sources = run.map((r) => `${r.from} (${r.date})`).join(", ");
-      text += `[${paragraphs} para${paragraphs === 1 ? "" : "s"} (${chars} chars) repeated from ${sources}]\n\n`;
-      for (const r of run) {
-        const o = omitted.find((x) => x.from === r.from);
-        if (o) ((o.paragraphs += r.paragraphs), (o.chars += r.chars));
-        else omitted.push({ ...r });
-      }
-    }
-    for (const u of units)
-      if (u.key.length >= MIN_REPEAT && !seen.has(u.key))
-        seen.set(u.key, { id: m.id, date: m.date });
-    out.set(m.id, { text: text.trim(), omitted });
-  }
-  return out;
 };
