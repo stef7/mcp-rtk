@@ -1,13 +1,12 @@
-// mcp-rtk: anyone can connect and list the tools; calling one asks the client to sign in.
+// mcp-rtk: a test MCP server over Right To Know's public JSON.
 //
-// Requests to /mcp with no Authorization header are answered directly unless their method is in
-// SIGN_IN_METHODS. Those go to OAuthProvider, which answers a missing token with
-// 401 and a WWW-Authenticate challenge pointing at the protected resource metadata. That
-// challenge, arriving on a tool call instead of at connect, is what this server tests.
+// Every request to /mcp needs a token, as directory-listed connectors expect: without one,
+// OAuthProvider answers 401 with a WWW-Authenticate challenge pointing at the protected
+// resource metadata, so clients sign in when the connector is added.
 
 import OAuthProvider, { AuthorizationError } from "@cloudflare/workers-oauth-provider";
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
-import { handleMcp, SIGN_IN_METHODS } from "./mcp";
+import { handleMcp } from "./mcp";
 import { consentPage, escapeHtml } from "./consent";
 
 interface Env {
@@ -113,23 +112,9 @@ function providerFor(origin: string) {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
-    const signedIn = request.headers.has("Authorization");
-
-    if (url.pathname === "/mcp" && !signedIn) {
-      if (request.method === "POST") {
-        const message = await request.clone().json<any>().catch(() => null);
-        if (message?.method && !SIGN_IN_METHODS.has(message.method)) {
-          log({ event: "mcp", method: message.method, signed_in: false, ua: request.headers.get("User-Agent") });
-          return handleMcp(message, null, ctx);
-        }
-        log({ event: "challenge", method: message?.method ?? null, ua: request.headers.get("User-Agent") });
-      } else if (request.method === "GET" || request.method === "DELETE") {
-        // No server-sent event stream and no sessions: say so instead of challenging,
-        // so a client probing with GET doesn't start sign-in at connect.
-        return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
-      }
+    if (url.pathname === "/mcp" && !request.headers.has("Authorization")) {
+      log({ event: "challenge", method: request.method, ua: request.headers.get("User-Agent") });
     }
-
-    return providerFor(url.origin).fetch(request, env, ctx);
+    return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
   },
 };

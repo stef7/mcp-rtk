@@ -3,12 +3,8 @@
 
 import { fetchRtkJson } from "./rtk";
 
-export const PROTOCOL_VERSION = "2025-11-25";
+const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 
-// Methods that read data, so need a signed-in caller. Everything else, including methods this
-// server doesn't know (claude.ai tries `server/discover` before `initialize`), is answered without
-// a token, so a client can connect and list the tools without signing in.
-export const SIGN_IN_METHODS = new Set(["tools/call", "resources/read", "prompts/get"]);
 
 type JsonRpcRequest = { jsonrpc: "2.0"; id?: string | number; method: string; params?: any };
 
@@ -56,12 +52,15 @@ export async function handleMcp(message: JsonRpcRequest, user: string | null, ct
   switch (message.method) {
     case "initialize":
       return result(message.id, {
-        protocolVersion: PROTOCOL_VERSION,
+        // Answer with the client's version when we support it, as the spec asks.
+        protocolVersion: SUPPORTED_VERSIONS.includes(message.params?.protocolVersion)
+          ? message.params.protocolVersion
+          : SUPPORTED_VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: "mcp-rtk", version: "0.1.0" },
         instructions:
           "Reads public FOI requests and authorities from Right To Know (righttoknow.org.au). " +
-          "Listing the tools is open; calling one asks you to sign in.",
+          "Sign in once when you add the connector.",
       });
     case "ping":
       return result(message.id, {});

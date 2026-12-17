@@ -1,19 +1,18 @@
 # mcp-rtk
 
 A small test MCP server over Right To Know's public JSON pages.  
-It exists to test one sign-in pattern: anyone can connect and list the tools, and calling a tool asks the client to sign in.
+It tests the sign-in flow a Right To Know MCP server would use: the client signs in once, when the connector is added.
 
 ## How it works
 
-- `initialize`, `ping` and `tools/list` on `/mcp` work without a token.  
-- `tools/call` without a token gets `401` with a `WWW-Authenticate` challenge that names the protected resource metadata.  
+- Every request to `/mcp` without a token gets `401` with a `WWW-Authenticate` challenge that names the protected resource metadata.  
 - Sign-in is OAuth 2.1 with PKCE, from [`@cloudflare/workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider).  
   Clients can identify themselves with a client ID metadata document or register dynamically.  
 - The one extra screen is the consent page in `src/consent.ts`.  
   It asks for a shared access code, so only invited testers get tokens.  
 - Tools fetch `https://www.righttoknow.org.au/{request,body}/<url_name>.json` with a named User-Agent, and cache each answer for an hour.
 
-Every step is logged as one JSON line (`mcp`, `challenge`, `consent_shown`, `consent_approved`, `tool_call`), visible in Workers Logs.
+Every step is logged as one JSON line (`challenge`, `mcp`, `consent_shown`, `consent_approved`, `tool_call`), visible in Workers Logs.
 
 ## Deploy
 
