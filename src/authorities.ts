@@ -42,13 +42,15 @@ const notLoaded = (e: unknown) => {
 
 export async function findAuthorities({
   query = "",
-  tags = [] as string[],
+  tags = [] as string[] | string,
   limit = 50,
   notes = false,
   include_defunct = false,
 }) {
   const fts = ftsQuery(String(query));
-  const wanted = [...new Set(tags.map((t) => String(t).toLowerCase()).filter(Boolean))];
+  // One tag given as a plain string works too.
+  const tagList: unknown[] = Array.isArray(tags) ? tags : [tags];
+  const wanted = [...new Set(tagList.map((t) => String(t).toLowerCase()).filter(Boolean))];
   const withDefunct = include_defunct || wanted.includes("defunct");
 
   try {

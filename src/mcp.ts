@@ -24,7 +24,8 @@ const STATES =
   "attention_requested, vexatious, not_foi";
 
 
-const READ = { readOnlyHint: true, openWorldHint: true } as const;
+const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
+const READ_LOCAL = { ...READ, openWorldHint: false } as const;
 
 const TOOLS = [
   {
@@ -70,7 +71,11 @@ const TOOLS = [
       type: "object",
       required: ["kind", "value"],
       properties: {
-        kind: { type: "string", enum: ["search", "body", "user", "request", "list"] },
+        kind: {
+          type: "string",
+          enum: ["search", "body", "user", "request", "list"],
+          description: "Which feed: a search, an authority (body), a user, one request, or a site-wide list.",
+        },
         value: {
           type: "string",
           description:
@@ -123,7 +128,7 @@ const TOOLS = [
         include_defunct: { type: "boolean", description: "Include authorities tagged defunct. Default false." },
       },
     },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: READ_LOCAL,
   },
   {
     name: "user",
@@ -181,7 +186,7 @@ const TOOLS = [
         tags: { type: "string", description: "Space-separated tags, machine tags as key:value." },
       },
     },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: READ_LOCAL,
   },
 ];
 
@@ -224,10 +229,10 @@ export async function handleMcp(message: JsonRpcRequest, user: string | null, ct
 
 async function callTool(message: JsonRpcRequest, user: string | null, ctx: ExecutionContext) {
   const { name, arguments: args = {} } = message.params ?? {};
-  const run = RUNNERS[name as keyof typeof RUNNERS];
-  if (!run) return error(message.id, -32602, `Unknown tool: ${name}`);
+  // Own keys only, so `toString` and the like are not tools.
+  if (typeof name !== "string" || !Object.hasOwn(RUNNERS, name)) return error(message.id, -32602, `Unknown tool: ${name}`);
   try {
-    const value = await run(args, ctx);
+    const value = await RUNNERS[name as keyof typeof RUNNERS](args, ctx);
     console.log(JSON.stringify({ event: "tool_call", tool: name, user }));
     return result(message.id, { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] });
   } catch (e) {

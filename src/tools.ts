@@ -33,6 +33,8 @@ const FEEDS = {
   request: (v: string) => `/request/${v}/feed.json`,
 };
 type FeedKind = keyof typeof FEEDS;
+// Own keys only, so `toString` and the like are not feeds.
+const isFeedKind = (k: unknown): k is FeedKind => typeof k === "string" && Object.hasOwn(FEEDS, k);
 
 /** The request's details, by slug or by numeric id (which the site redirects). */
 function requestMeta(input: string, ctx: ExecutionContext) {
@@ -134,7 +136,7 @@ export const RUNNERS = {
   },
 
   async feed({ kind, value, since }: Args, ctx: ExecutionContext) {
-    if (!(kind in FEEDS)) throw new Error(`kind must be one of: ${Object.keys(FEEDS).join(", ")}`);
+    if (!isFeedKind(kind)) throw new Error(`kind must be one of: ${Object.keys(FEEDS).join(", ")}`);
     const entries = await feed(kind, need(value, "value", "feed"), ctx, since);
     return { kind, value, count: entries.length, entries };
   },
