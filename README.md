@@ -8,8 +8,8 @@ It tests the sign-in flow a Right To Know MCP server would use: the client signs
 - Every request to `/mcp` without a token gets `401` with a `WWW-Authenticate` challenge that names the protected resource metadata.  
 - Sign-in is OAuth 2.1 with PKCE, from [`@cloudflare/workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider).  
   Clients can identify themselves with a client ID metadata document or register dynamically.  
-- The one extra screen is the consent page in `src/consent.ts`.  
-  It asks for a shared access code, so only invited testers get tokens.  
+- The one extra screen is the consent page in `src/consent.ts`: it names the client and where the tokens go, with Allow and Cancel.  
+  Anyone can get a token, as every tool reads public data.  
 - 9 tools, ported from the JSON-only tools of `stef7/mcp-tools`' mcp-righttoknow worker: `search`, `request`, `feed`, `authority`, `user`, `site`, `citations`, `authorities` and `draft_request`.  
   Instead of a separate `link` tool, request, authority, user and search results carry the site links a human needs next.  
   They read the site's public `.json` pages with a named User-Agent, and cache each answer for an hour.
@@ -33,13 +33,18 @@ npx wrangler d1 execute mcp-rtk-authorities --local --file authorities.sql
 ## Deploy
 
 Every push to `main` deploys through `.github/workflows/deploy.yml`.  
-It needs 3 repository secrets: `CLOUDFLARE_API_TOKEN` (the "Edit Cloudflare Workers" template), `CLOUDFLARE_ACCOUNT_ID` and `ACCESS_CODE`.  
+It needs 2 repository secrets: `CLOUDFLARE_API_TOKEN` (the "Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`.  
 Wrangler creates the KV namespace on the first deploy.
 
 Then add `https://<worker>/mcp` as a custom connector in your MCP client.
 
+## Licence
+
+MIT, see `LICENSE`.  
+`data/authorities.csv` is Right To Know's own public export of its authorities list.
+
 ## Run locally
 
 ```bash
-npx wrangler dev --var ACCESS_CODE:test
+npx wrangler dev
 ```
