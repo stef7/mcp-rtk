@@ -37,11 +37,7 @@ jobs:
       - run: npm run check
       # From here on only wrangler steps run, so the Cloudflare secrets reach them and not npm ci or the tests.
       # GitHub masks both values in the log, since they come from secrets.
-      - run: |
-          tee -a "$GITHUB_ENV" <<EOF
-          CLOUDFLARE_API_TOKEN=$CLOUDFLARE_API_TOKEN
-          CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID
-          EOF
+      - run: '{ echo "CLOUDFLARE_API_TOKEN=$CLOUDFLARE_API_TOKEN"; echo "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID"; } | tee -a "$GITHUB_ENV"'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
