@@ -250,10 +250,10 @@ export const RUNNERS = {
   },
 
   // The one link that needs input: a new request with its text filled in.
-  async draft_request(a: Args) {
-    if (a.default_letter && a.body) throw new Error("Give `default_letter` or `body`, not both.");
-    const slug = slugOf(need(a.authority, "authority", "draft_request"), "body");
-    const url = `${ORIGIN}/new/${slug}${qs({ title: a.title, default_letter: a.default_letter, body: a.body, tags: a.tags })}`;
+  async draft_request({ authority, title, default_letter, body, tags }: Args) {
+    if (default_letter && body) throw new Error("Give `default_letter` or `body`, not both.");
+    const slug = slugOf(need(authority, "authority", "draft_request"), "body");
+    const url = `${ORIGIN}/new/${slug}${qs({ title, default_letter, body, tags })}`;
     return {
       url,
       note: "Nothing is sent: the human opens this, checks the text and sends it from Right To Know.",

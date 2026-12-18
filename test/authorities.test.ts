@@ -58,7 +58,7 @@ describe("findAuthorities", () => {
 
   it("lists the tags in use when given no query or tags", async () => {
     const result = await findAuthorities({});
-    expect("tags" in result && result.tags?.federal).toBeGreaterThan(100);
+    expect("tags" in result && result.tags?.["federal"]).toBeGreaterThan(100);
   });
 });
 
@@ -80,7 +80,7 @@ const count = async (sql: string) => (await db.prepare(sql).first<{ n: number }>
 
 // Last, since it changes the data the tests above search. vitest.config.ts lists what changed.
 describe("loading a later CSV", () => {
-  let before: { ahl: Record<string, unknown> | null; total?: number };
+  let before: { ahl: Record<string, unknown> | null; total: number | undefined };
 
   beforeAll(async () => {
     // A column the CSV doesn't have, added straight to D1.
@@ -96,20 +96,20 @@ describe("loading a later CSV", () => {
 
   it("updates a changed value in place", async () => {
     const ahl = await row("ahl");
-    expect(ahl?.name).toBe("Aboriginal Hostels Ltd");
-    expect(ahl?.internal_id).toBe(before.ahl?.internal_id);
+    expect(ahl?.["name"]).toBe("Aboriginal Hostels Ltd");
+    expect(ahl?.["internal_id"]).toBe(before.ahl?.["internal_id"]);
   });
 
   it("adds a column for a new header, and fills it", async () => {
-    expect((await row("ahl"))?.extra_note).toBe("new");
-    expect((await row("example_test_authority"))?.extra_note).toBe("made up");
-    expect((await row("aba_advisory_committee"))?.extra_note).toBeNull();
+    expect((await row("ahl"))?.["extra_note"]).toBe("new");
+    expect((await row("example_test_authority"))?.["extra_note"]).toBe("made up");
+    expect((await row("aba_advisory_committee"))?.["extra_note"]).toBeNull();
   });
 
   it("leaves columns the CSV doesn't have alone", async () => {
-    expect((await row("ahl"))?.local_note).toBe("kept");
-    expect((await row("aba_advisory_committee"))?.local_note).toBe("kept");
-    expect((await row("ahl"))?.version).toBe(before.ahl?.version);
+    expect((await row("ahl"))?.["local_note"]).toBe("kept");
+    expect((await row("aba_advisory_committee"))?.["local_note"]).toBe("kept");
+    expect((await row("ahl"))?.["version"]).toBe(before.ahl?.["version"]);
   });
 
   it("removes rows gone from the CSV and adds new ones", async () => {
