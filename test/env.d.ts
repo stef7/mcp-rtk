@@ -6,6 +6,7 @@ declare namespace Cloudflare {
     AUTHORITIES: D1Database;
     AUTHORITIES_SQL: string[];
     AUTHORITIES_SQL_LATER: string[];
+    AUTHORITIES_SQL_AGAIN: string[];
   }
   interface Exports {
     default: Fetcher;

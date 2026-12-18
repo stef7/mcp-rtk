@@ -37,18 +37,25 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - run: pnpm exec wrangler deploy
-      # The authorities list syncs into D1, row by row, only when data/authorities.csv has changed since the last load.
+      # The authorities list syncs into D1, row by row, only when data/authorities.csv or the script that turns it into SQL has changed since the last load.
       # This is the same hash scripts/authorities-sql.ts stores in the meta table.
-      - run: sha256sum data/authorities.csv | cut -d ' ' -f 1 | tee sha_csv.txt
+      - run: cat data/authorities.csv scripts/authorities-sql.ts | sha256sum | cut -d ' ' -f 1 | tee sha_source.txt
       # Fails on the first load, before the meta table exists, which then counts as changed.
       - continue-on-error: true
         run: >-
           pnpm exec wrangler d1 execute mcp-rtk-authorities --remote --json
-          --command "SELECT value FROM meta WHERE key = 'csv_sha256'"
+          --command "SELECT value FROM meta WHERE key = 'source_sha256'"
           | jq -r '.[0].results[0].value'
           | tee sha_d1.txt
-      - run: diff sha_csv.txt sha_d1.txt || echo "AUTHORITIES_CHANGED=true" | tee -a "$GITHUB_ENV"
+      - run: diff sha_source.txt sha_d1.txt || echo "AUTHORITIES_CHANGED=true" | tee -a "$GITHUB_ENV"
+      # The columns D1 has now, so the SQL adds only the ones a new CSV header needs. None before the first load.
       - if: env.AUTHORITIES_CHANGED
-        run: node scripts/authorities-sql.ts | tee authorities.sql
+        run: >-
+          pnpm exec wrangler d1 execute mcp-rtk-authorities --remote --json
+          --command "SELECT name FROM pragma_table_info('authorities')"
+          | jq -r '.[0].results[].name'
+          | tee columns.txt
+      - if: env.AUTHORITIES_CHANGED
+        run: node scripts/authorities-sql.ts columns.txt | tee authorities.sql
       - if: env.AUTHORITIES_CHANGED
         run: pnpm exec wrangler d1 execute mcp-rtk-authorities --remote --yes --file authorities.sql

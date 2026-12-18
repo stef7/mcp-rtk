@@ -64,21 +64,21 @@ describe("findAuthorities", () => {
 
 const row = (slug: string) =>
   db
-    .prepare("SELECT * FROM authorities WHERE slug = ?")
+    .prepare("SELECT * FROM authorities WHERE url_name = ?")
     .bind(slug)
     .first<Record<string, unknown>>();
 const tags = async (slug: string) =>
   (
     await db
       .prepare(
-        "SELECT tag FROM authority_tags t JOIN authorities a ON a.id = t.authority_id WHERE a.slug = ? ORDER BY tag",
+        "SELECT tag FROM authority_tags t JOIN authorities a ON a.internal_id = t.authority_id WHERE a.url_name = ? ORDER BY tag",
       )
       .bind(slug)
       .all<{ tag: string }>()
   ).results.map((t) => t.tag);
 const count = async (sql: string) => (await db.prepare(sql).first<{ n: number }>())?.n;
 
-// Last, since it changes the data the tests above search.
+// Last, since it changes the data the tests above search. vitest.config.ts lists what changed.
 describe("loading a later CSV", () => {
   let before: { ahl: Record<string, unknown> | null; total?: number };
 
@@ -87,29 +87,35 @@ describe("loading a later CSV", () => {
     await db.batch([
       db.prepare("ALTER TABLE authorities ADD COLUMN local_note TEXT"),
       db.prepare(
-        "UPDATE authorities SET local_note = 'kept' WHERE slug IN ('ahl', 'aba_advisory_committee')",
+        "UPDATE authorities SET local_note = 'kept' WHERE url_name IN ('ahl', 'aba_advisory_committee')",
       ),
     ]);
     before = { ahl: await row("ahl"), total: await count("SELECT count(*) AS n FROM authorities") };
     await load(env.AUTHORITIES_SQL_LATER);
   });
 
-  it("updates a changed value and keeps the row's id", async () => {
+  it("updates a changed value in place", async () => {
     const ahl = await row("ahl");
     expect(ahl?.name).toBe("Aboriginal Hostels Ltd");
-    expect(ahl?.id).toBe(before.ahl?.id);
+    expect(ahl?.internal_id).toBe(before.ahl?.internal_id);
+  });
+
+  it("adds a column for a new header, and fills it", async () => {
+    expect((await row("ahl"))?.extra_note).toBe("new");
+    expect((await row("example_test_authority"))?.extra_note).toBe("made up");
+    expect((await row("aba_advisory_committee"))?.extra_note).toBeNull();
   });
 
   it("leaves columns the CSV doesn't have alone", async () => {
     expect((await row("ahl"))?.local_note).toBe("kept");
     expect((await row("aba_advisory_committee"))?.local_note).toBe("kept");
+    expect((await row("ahl"))?.version).toBe(before.ahl?.version);
   });
 
   it("removes rows gone from the CSV and adds new ones", async () => {
     expect(await row("administration_of_norfolk_island")).toBeNull();
-    expect(await row("norfolk_island_administration")).not.toBeNull();
-    expect(await row("example_test_authority")).not.toBeNull();
-    expect(await count("SELECT count(*) AS n FROM authorities")).toBe((before.total ?? 0) + 1);
+    expect(await row("example_test_authority")).toMatchObject({ internal_id: 99999 });
+    expect(await count("SELECT count(*) AS n FROM authorities")).toBe(before.total);
   });
 
   it("removes and adds tags the same way, leaving none behind", async () => {
@@ -117,7 +123,7 @@ describe("loading a later CSV", () => {
     expect(await tags("example_test_authority")).toEqual(["federal", "foi_yes"]);
     expect(
       await count(
-        "SELECT count(*) AS n FROM authority_tags WHERE authority_id NOT IN (SELECT id FROM authorities)",
+        "SELECT count(*) AS n FROM authority_tags WHERE authority_id NOT IN (SELECT internal_id FROM authorities)",
       ),
     ).toBe(0);
   });
@@ -127,27 +133,24 @@ describe("loading a later CSV", () => {
       (
         await db
           .prepare(
-            "SELECT a.slug FROM authorities_fts f JOIN authorities a ON a.id = f.rowid WHERE authorities_fts MATCH ?",
+            "SELECT a.url_name FROM authorities_fts f JOIN authorities a ON a.internal_id = f.rowid WHERE authorities_fts MATCH ?",
           )
           .bind(match)
-          .all<{ slug: string }>()
-      ).results.map((r) => r.slug);
+          .all<{ url_name: string }>()
+      ).results.map((r) => r.url_name);
     expect(await slugs('name:"example test authority"')).toEqual(["example_test_authority"]);
     expect(await slugs('name:"hostels ltd"')).toEqual(["ahl"]);
     expect(await slugs('name:"hostels limited"')).toEqual([]);
-    expect(await slugs("slug:norfolk_island_administration")).toEqual([
-      "norfolk_island_administration",
-    ]);
-    expect(await slugs("slug:administration_of_norfolk_island")).toEqual([]);
+    expect(await slugs("url_name:administration_of_norfolk_island")).toEqual([]);
   });
 
   it("changes nothing when loaded again", async () => {
     const snapshot = async () => [
-      (await db.prepare("SELECT * FROM authorities ORDER BY id").all()).results,
+      (await db.prepare("SELECT * FROM authorities ORDER BY internal_id").all()).results,
       (await db.prepare("SELECT * FROM authority_tags ORDER BY authority_id, tag").all()).results,
     ];
     const first = await snapshot();
-    await load(env.AUTHORITIES_SQL_LATER);
+    await load(env.AUTHORITIES_SQL_AGAIN);
     expect(await snapshot()).toEqual(first);
   });
 });

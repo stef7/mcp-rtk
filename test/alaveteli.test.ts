@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  cleanSnippet,
-  parseAuthorities,
-  parseCsv,
-  requestRef,
-  slugOf,
-  toEntry,
-} from "../src/alaveteli";
+import { cleanSnippet, parseTags, parseCsv, requestRef, slugOf, toEntry } from "../src/alaveteli";
 
 describe("requestRef", () => {
   it("reads a slug, a numeric id and a request URL", () => {
@@ -52,24 +45,15 @@ describe("parseCsv", () => {
   });
 });
 
-describe("parseAuthorities", () => {
-  it("finds columns by header and splits tags into flags and values", () => {
-    const csv =
-      "URL name,Name,Short name,Tags,Notes\n" +
-      'example_body,Example Body,EB,federal wikidata:Q1 defunct,"Some notes"\n';
-    expect(parseAuthorities(csv)).toEqual([
-      expect.objectContaining({
-        slug: "example_body",
-        name: "Example Body",
-        short_name: "EB",
-        tags: { federal: true, wikidata: "Q1", defunct: true },
-        notes: "Some notes",
-      }),
-    ]);
-  });
-
-  it("refuses a CSV without the Name or URL name column", () => {
-    expect(() => parseAuthorities("Title\nx\n")).toThrow(/no Name or URL name/);
+describe("parseTags", () => {
+  it("splits tags into flags and values", () => {
+    expect(parseTags("federal  wikidata:Q1 defunct a:b:c")).toEqual({
+      federal: true,
+      wikidata: "Q1",
+      defunct: true,
+      a: "b:c",
+    });
+    expect(parseTags(null)).toEqual({});
   });
 });
 

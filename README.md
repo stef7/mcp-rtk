@@ -20,15 +20,18 @@ Every step is logged as one JSON line (`challenge`, `mcp`, `consent_shown`, `con
 
 `authorities` searches a D1 database (`mcp-rtk-authorities`) loaded from `data/authorities.csv`, a copy of the site's export.  
 The export sits behind a Cloudflare challenge, so refresh it by hand: download https://www.righttoknow.org.au/body/all-authorities.csv in a browser and commit it over the old one.  
-The deploy workflow turns the CSV into SQL with `scripts/authorities-sql.ts` and runs it only when the CSV has changed.  
-That SQL only adds rows, removes rows and copies the CSV's values into D1, matching rows by slug.  
-It never changes the tables' shape, so a column added to D1 that the CSV doesn't fill keeps its values.  
+The deploy workflow turns the CSV into SQL with `scripts/authorities-sql.ts` and runs it only when the CSV or that script has changed.  
+Each column is named after the CSV's header in snake_case ("URL name" is `url_name`), and holds the CSV's text as it is.  
+That SQL only adds rows, removes rows, copies the CSV's values into D1 and adds a column for a new header, matching rows by Internal ID.  
+It never removes or renames a column, so a column the CSV doesn't fill keeps its values.  
+Besides Internal ID, it assumes only the Tags column (split into a table for tag search) and the Name, Short name, URL name and Notes columns (for full-text search).  
 Search uses SQLite's FTS5: a match in the name or short name ranks above one only in the notes, and defunct authorities are left out unless asked for.
 
 To load it locally for `wrangler dev`:
 
 ```
-node scripts/authorities-sql.ts > authorities.sql
+pnpm exec wrangler d1 execute mcp-rtk-authorities --local --json --command "SELECT name FROM pragma_table_info('authorities')" | jq -r '.[0].results[].name' > columns.txt
+node scripts/authorities-sql.ts columns.txt > authorities.sql
 pnpm exec wrangler d1 execute mcp-rtk-authorities --local --file authorities.sql
 ```
 

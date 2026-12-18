@@ -1,20 +1,21 @@
 // The authorities tool's queries, over the D1 copy of data/authorities.csv.
-// The deploy workflow loads it with scripts/authorities-sql.ts.
+// The deploy workflow loads it with scripts/authorities-sql.ts, which names each column after the
+// CSV's header in snake_case ("URL name" is url_name) and keeps each value as the CSV's text.
 
 import { env } from "cloudflare:workers";
-import { ORIGIN } from "./alaveteli";
+import { ORIGIN, parseTags } from "./alaveteli";
 
 const db = () => (env as unknown as { AUTHORITIES: D1Database }).AUTHORITIES;
 
 /** Names count most, then the slug, then notes, as upstream Alaveteli weights its authority index.
  * A match in the name or short name always ranks above one only in the notes. */
-const WEIGHTS = "10.0, 10.0, 5.0, 0.5"; // name, short_name, slug, notes
+const WEIGHTS = "10.0, 10.0, 5.0, 0.5"; // name, short_name, url_name, notes
 
 type Row = {
-  slug: string;
+  url_name: string;
   name: string;
   short_name: string | null;
-  tags: string;
+  tags: string | null;
   home_page: string | null;
   publication_scheme: string | null;
   disclosure_log: string | null;
@@ -23,6 +24,10 @@ type Row = {
   defunct: number;
   matched: number;
 };
+
+/** True (1) for an authority tagged `defunct`, as a column of the row `a`. */
+const DEFUNCT =
+  "EXISTS (SELECT 1 FROM authority_tags d WHERE d.authority_id = a.internal_id AND d.tag = 'defunct')";
 
 /**
  * Words of `query` as an FTS5 query: every word must match, and the last one also matches as a
@@ -76,25 +81,25 @@ export async function findAuthorities({
     }
     if (wanted.length) {
       where.push(
-        `a.id IN (SELECT authority_id FROM authority_tags WHERE tag COLLATE NOCASE IN (${wanted.map(() => "?").join(", ")})` +
+        `a.internal_id IN (SELECT authority_id FROM authority_tags WHERE tag COLLATE NOCASE IN (${wanted.map(() => "?").join(", ")})` +
           " GROUP BY authority_id HAVING count(DISTINCT lower(tag)) = ?)",
       );
       binds.push(...wanted, wanted.length);
     }
-    if (!withDefunct) where.push("a.defunct = 0");
+    if (!withDefunct) where.push(`NOT ${DEFUNCT}`);
 
     const q = String(query).trim().toLowerCase();
     // bm25() can't sit beside a window function, so rank in an inner query and count outside it.
     const sql = fts
       ? `SELECT *, count(*) OVER () AS matched FROM (
-           SELECT a.*, bm25(authorities_fts, ${WEIGHTS}) AS rank,
-             a.id IN (SELECT rowid FROM authorities_fts WHERE authorities_fts MATCH ?) AS in_name
-           FROM authorities_fts JOIN authorities a ON a.id = authorities_fts.rowid
+           SELECT a.*, ${DEFUNCT} AS defunct, bm25(authorities_fts, ${WEIGHTS}) AS rank,
+             a.internal_id IN (SELECT rowid FROM authorities_fts WHERE authorities_fts MATCH ?) AS in_name
+           FROM authorities_fts JOIN authorities a ON a.internal_id = authorities_fts.rowid
            WHERE ${where.join(" AND ")}
          )
-         ORDER BY (lower(coalesce(short_name, '')) = ? OR lower(name) = ? OR slug = ?) DESC, in_name DESC, rank, name
+         ORDER BY (lower(coalesce(short_name, '')) = ? OR lower(name) = ? OR url_name = ?) DESC, in_name DESC, rank, name
          LIMIT ?`
-      : `SELECT a.*, count(*) OVER () AS matched FROM authorities a
+      : `SELECT a.*, ${DEFUNCT} AS defunct, count(*) OVER () AS matched FROM authorities a
          WHERE ${where.join(" AND ")} ORDER BY a.name LIMIT ?`;
     if (fts) binds.push(q, q, q);
     binds.push(Math.max(1, Math.min(Number(limit) || 50, 500)));
@@ -107,7 +112,7 @@ export async function findAuthorities({
     if (!withDefunct) {
       // Say how many defunct ones were left out, so a caller knows to ask for them.
       const again = await db()
-        .prepare(sql.replace("a.defunct = 0", "a.defunct = 1"))
+        .prepare(sql.replace(`NOT ${DEFUNCT}`, DEFUNCT))
         .bind(...binds)
         .all<Row>();
       hidden = again.results[0]?.matched ?? 0;
@@ -118,16 +123,16 @@ export async function findAuthorities({
       matched: results[0]?.matched ?? 0,
       ...(hidden ? { defunct_hidden: hidden } : {}),
       authorities: results.map((r) => ({
-        slug: r.slug,
+        slug: r.url_name,
         name: r.name,
         ...(r.short_name ? { short_name: r.short_name } : {}),
-        tags: JSON.parse(r.tags) as Record<string, string | true>,
+        tags: parseTags(r.tags),
         ...(r.home_page ? { home_page: r.home_page } : {}),
         ...(r.publication_scheme ? { publication_scheme: r.publication_scheme } : {}),
         ...(r.disclosure_log ? { disclosure_log: r.disclosure_log } : {}),
         ...(r.updated_at ? { updated_at: r.updated_at } : {}),
         ...(r.defunct ? { defunct: true } : {}),
-        url: `${ORIGIN}/body/${r.slug}`,
+        url: `${ORIGIN}/body/${r.url_name}`,
         ...(notes && r.notes ? { notes: r.notes } : {}),
       })),
     };
