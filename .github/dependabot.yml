@@ -1,4 +1,4 @@
-# Keeps the pinned action hashes and the npm packages current, one pull request per week.
+# Keeps the pinned action hashes and the packages current, one pull request per week.
 version: 2
 updates:
   - package-ecosystem: github-actions

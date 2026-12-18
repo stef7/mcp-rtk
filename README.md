@@ -29,7 +29,7 @@ To load it locally for `wrangler dev`:
 
 ```
 node scripts/authorities-sql.ts > authorities.sql
-npx wrangler d1 execute mcp-rtk-authorities --local --file authorities.sql
+pnpm exec wrangler d1 execute mcp-rtk-authorities --local --file authorities.sql
 ```
 
 ## Deploy
@@ -42,14 +42,15 @@ Then add `https://<worker>/mcp` as a custom connector in your MCP client.
 
 ## Checks
 
-`npm run check` runs every check, as each pull request and each deploy do:
+`pnpm check` runs every check, as each pull request and each deploy do.  
+The tests run alongside the quicker checks, whose output prints in one block per check once each finishes:
 
-- `npm run typecheck`: TypeScript.
-- `npm run lint`: oxlint, where a warning fails.
-- `npm run format:check`: oxfmt (`npm run format` fixes it).
-- `npm test`: Vitest inside the Workers runtime, with local KV and D1.
+- `pnpm typecheck`: TypeScript.
+- `pnpm lint`: oxlint, where a warning fails.
+- `pnpm format:check`: oxfmt (`pnpm format` fixes it).
+- `pnpm test`: Vitest inside the Workers runtime, with local KV and D1.
 
-Dependabot proposes updates to the pinned actions and npm packages once a week.
+Dependabot proposes updates to the pinned actions and packages once a week.
 
 The tests load the authorities list into a local D1, and answer Right To Know calls with a stub of `fetch`, so they never reach the live site.
 
@@ -61,5 +62,5 @@ MIT, see `LICENSE`.
 ## Run locally
 
 ```bash
-npx wrangler dev
+pnpm exec wrangler dev
 ```
