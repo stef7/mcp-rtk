@@ -48,6 +48,6 @@ jobs:
           | tee sha_d1.txt
       - run: diff sha_csv.txt sha_d1.txt || echo "AUTHORITIES_CHANGED=true" | tee -a "$GITHUB_ENV"
       - if: env.AUTHORITIES_CHANGED
-        run: node scripts/authorities-sql.ts | tee authorities.sql | wc -l
+        run: node scripts/authorities-sql.ts | tee authorities.sql
       - if: env.AUTHORITIES_CHANGED
         run: npx wrangler d1 execute mcp-rtk-authorities --remote --yes --file authorities.sql
