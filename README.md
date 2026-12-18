@@ -20,7 +20,9 @@ Every step is logged as one JSON line (`challenge`, `mcp`, `consent_shown`, `con
 
 `authorities` searches a D1 database (`mcp-rtk-authorities`) loaded from `data/authorities.csv`, a copy of the site's export.  
 The export sits behind a Cloudflare challenge, so refresh it by hand: download https://www.righttoknow.org.au/body/all-authorities.csv in a browser and commit it over the old one.  
-The deploy workflow turns the CSV into SQL with `scripts/authorities-sql.ts` and reloads the tables only when the CSV has changed.  
+The deploy workflow turns the CSV into SQL with `scripts/authorities-sql.ts` and runs it only when the CSV has changed.  
+That SQL only adds rows, removes rows and copies the CSV's values into D1, matching rows by slug.  
+It never changes the tables' shape, so a column added to D1 that the CSV doesn't fill keeps its values.  
 Search uses SQLite's FTS5: a match in the name or short name ranks above one only in the notes, and defunct authorities are left out unless asked for.
 
 To load it locally for `wrangler dev`:
