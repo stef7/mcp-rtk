@@ -9,7 +9,10 @@
     "url": "https://github.com/stef7/mcp-rtk/issues"
   },
   "license": "MIT",
-  "author": "",
+  "author": {
+    "name": "stef7",
+    "url": "https://github.com/stef7"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/stef7/mcp-rtk.git"
