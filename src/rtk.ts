@@ -1,9 +1,10 @@
 // Reads Right To Know's public JSON, which the site serves without a challenge.
 // Each answer is cached for an hour so repeated tool calls cost the site nothing.
 
+import { homepage, name, version } from "../package.json";
 import { ORIGIN } from "./alaveteli";
 
-const USER_AGENT = "mcp-rtk/0.1 (+https://github.com/stef7/mcp-rtk)";
+const USER_AGENT = `${name}/${version} (+${homepage})`;
 const CACHE_SECONDS = 3600;
 
 export async function getJson<T = any>(path: string, ctx: ExecutionContext): Promise<T> {
