@@ -3,3 +3,6 @@ node_modules/
 .dev.vars
 authorities.sql
 columns.txt
+
+# Agent instructions live in AGENTS.md, for every agent.
+CLAUDE.md
