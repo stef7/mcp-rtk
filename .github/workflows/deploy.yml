@@ -7,39 +7,57 @@ on:
 
 concurrency: deploy
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Plain bash adds pipefail, so a step piped into tee still fails when its first command does.
+    defaults:
+      run:
+        shell: bash
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx tsc
-      - name: Deploy
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Add a CLOUDFLARE_API_TOKEN secret (Edit Cloudflare Workers template) to deploy."
-            exit 1
-          fi
-          npx wrangler deploy
-      - name: Load the authorities list
-        # Reloads the D1 tables only when data/authorities.csv has changed since the last load.
-        run: |
-          node --experimental-strip-types scripts/authorities-sql.ts > authorities.sql 2> sql.log
-          cat sql.log
-          want=$(sed -n 's/.*csv sha256 //p' sql.log)
-          have=$(npx wrangler d1 execute mcp-rtk-authorities --remote --json \
-            --command "SELECT value FROM meta WHERE key = 'csv_sha256'" 2>/dev/null \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].results[0]?.value??"")}catch{console.log("")}})')
-          if [ "$want" = "$have" ]; then
-            echo "The authorities list is already loaded."
-          else
-            npx wrangler d1 execute mcp-rtk-authorities --remote --yes --file authorities.sql
-          fi
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The same checks a pull request runs, so a broken main never deploys.
+      - run: pnpm check
+      # From here on only wrangler steps run, so the Cloudflare secrets reach them and not the install or the checks.
+      # GitHub masks both values in the log, since they come from secrets.
+      # A missing secret stops the job here, before wrangler runs.
+      - run: 'for n in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN; do echo "$n=${!n:?$n missing}"; done | tee -a "$GITHUB_ENV"'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: pnpm exec wrangler deploy
+      # The authorities list syncs into D1, row by row, only when data/authorities.csv or the script that turns it into SQL has changed since the last load.
+      # This is the same hash scripts/authorities-sql.ts stores in the meta table.
+      - run: cat data/authorities.csv scripts/authorities-sql.ts | sha256sum | cut -d ' ' -f 1 | tee sha_source.txt
+      # Fails on the first load, before the meta table exists, which then counts as changed.
+      - continue-on-error: true
+        run: >-
+          pnpm exec wrangler d1 execute mcp-rtk-authorities --remote --json
+          --command "SELECT value FROM meta WHERE key = 'source_sha256'"
+          | jq -r '.[0].results[0].value'
+          | tee sha_d1.txt
+      - run: diff sha_source.txt sha_d1.txt || echo "AUTHORITIES_CHANGED=true" | tee -a "$GITHUB_ENV"
+      # The columns D1 has now, so the SQL adds only the ones a new CSV header needs. None before the first load.
+      - if: env.AUTHORITIES_CHANGED
+        run: >-
+          pnpm exec wrangler d1 execute mcp-rtk-authorities --remote --json
+          --command "SELECT name FROM pragma_table_info('authorities')"
+          | jq -r '.[0].results[].name'
+          | tee columns.txt
+      - if: env.AUTHORITIES_CHANGED
+        run: node scripts/authorities-sql.ts columns.txt | tee authorities.sql
+      - if: env.AUTHORITIES_CHANGED
+        run: pnpm exec wrangler d1 execute mcp-rtk-authorities --remote --yes --file authorities.sql

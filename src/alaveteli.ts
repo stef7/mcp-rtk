@@ -152,75 +152,45 @@ export const parseCsv = (text: string): string[][] => {
   let row: string[] = [];
   let field = "";
   let quoted = false;
+  const endField = () => {
+    row.push(field);
+    field = "";
+  };
+  const endRow = () => {
+    endField();
+    rows.push(row);
+    row = [];
+  };
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (quoted) {
-      if (c === '"' && text[i + 1] === '"') ((field += '"'), i++);
-      else if (c === '"') quoted = false;
+      if (c === '"' && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') quoted = false;
       else field += c;
     } else if (c === '"') quoted = true;
-    else if (c === ",") (row.push(field), (field = ""));
+    else if (c === ",") endField();
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i++;
-      (row.push(field), rows.push(row), (row = []), (field = ""));
+      endRow();
     } else field += c;
   }
-  if (field || row.length) (row.push(field), rows.push(row));
+  if (field || row.length) endRow();
   return rows.filter((r) => r.some((f) => f !== ""));
 };
 
-export type Authority = {
-  slug: string;
-  name: string;
-  short_name?: string | undefined;
-  /** `federal`, `foi_yes`… as `true`; `wikidata:Q123` as `"Q123"`. */
-  tags: Record<string, string | true>;
-  home_page?: string | undefined;
-  publication_scheme?: string | undefined;
-  disclosure_log?: string | undefined;
-  notes?: string | undefined;
-  updated_at?: string | undefined;
-};
-
 /**
- * /body/all-authorities.csv, as Alaveteli's PublicBodyCSV writes it: Internal ID, Name, Short
- * name, URL name, Tags, Home page, Publication scheme, Disclosure log, Notes, Created at,
- * Updated at, Version. Columns are found by header, so a reordering does not break this.
+ * An Alaveteli tags field as flags and values: `federal` as `true`, `wikidata:Q123` as `"Q123"`.
+ * Tags are separated by spaces, and only the first colon splits a tag from its value.
  */
-export const parseAuthorities = (csv: string): Authority[] => {
-  const [head = [], ...rows] = parseCsv(csv);
-  const col = (name: string) => head.findIndex((h) => h.trim().toLowerCase() === name);
-  const at = {
-    name: col("name"),
-    short: col("short name"),
-    slug: col("url name"),
-    tags: col("tags"),
-    home: col("home page"),
-    ips: col("publication scheme"),
-    log: col("disclosure log"),
-    notes: col("notes"),
-    updated: col("updated at"),
-  };
-  if (at.name < 0 || at.slug < 0)
-    throw new Error("The authorities CSV has no Name or URL name column.");
-  const get = (r: string[], i: number) => (i >= 0 && r[i]?.trim()) || undefined;
-  return rows.map((r) => ({
-    slug: get(r, at.slug) ?? "",
-    name: get(r, at.name) ?? "",
-    short_name: get(r, at.short),
-    tags: Object.fromEntries(
-      (get(r, at.tags) ?? "")
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((t) => {
-          const i = t.indexOf(":");
-          return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)];
-        }),
-    ),
-    home_page: get(r, at.home),
-    publication_scheme: get(r, at.ips),
-    disclosure_log: get(r, at.log),
-    notes: get(r, at.notes),
-    updated_at: get(r, at.updated),
-  }));
-};
+export const parseTags = (text: string | null | undefined) =>
+  Object.fromEntries(
+    (text ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((t) => {
+        const i = t.indexOf(":");
+        return i < 0 ? [t, true] : [t.slice(0, i), t.slice(i + 1)];
+      }),
+  ) as Record<string, string | true>;
